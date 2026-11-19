@@ -1,0 +1,373 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>ER Diagram – Crow's Foot</title>
+  <style>
+    :root{
+      --panel-bg:#fff;
+      --panel-border:#d7d7d7;
+      --panel-shadow: 0 10px 24px rgba(0,0,0,.10);
+      --icon:#2b2b2b;
+      --accent:#1e88e5;
+      --hover:#f2f5f8;
+      --props-width: 280px;
+    }
+
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    canvas { background: #f4f4f4; display: block; }
+
+    /* ================= ВЕРТИКАЛЬНАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ ================= */
+    #toolpanel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      box-shadow: var(--panel-shadow);
+      z-index: 10;
+      user-select: none;
+    }
+
+    .toolbtn {
+      width: 44px;
+      height: 44px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      outline: none;
+    }
+
+    .toolbtn:hover {
+      background: var(--hover);
+      border-color: #e8e8e8;
+    }
+
+    .toolbtn:active { transform: translateY(1px); }
+
+    .toolbtn.active {
+      background: rgba(30,136,229,0.12);
+      border-color: rgba(30,136,229,0.35);
+    }
+
+    .toolbtn svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--icon);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .toolbtn.active svg { stroke: var(--accent); }
+
+    /* Подсказка */
+    .toolbtn[data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: 54px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(20,20,20,0.92);
+      color: #fff;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .12s ease;
+    }
+    .toolbtn[data-tip]::before {
+      content: "";
+      position: absolute;
+      left: 48px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 6px solid transparent;
+      border-right-color: rgba(20,20,20,0.92);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .12s ease;
+    }
+    .toolbtn:hover::after,
+    .toolbtn:hover::before { opacity: 1; }
+
+    /* Статус */
+    #toolstatus{
+      position: fixed;
+      top: 14px;
+      left: 84px;
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      z-index: 11;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      user-select: none;
+    }
+
+    /* Панель свойств */
+    #properties-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: var(--props-width);
+      height: 100vh;
+      background: #ffffff;
+      border-left: 1px solid #e0e0e0;
+      box-shadow: -6px 0 18px rgba(0,0,0,0.08);
+      z-index: 9;
+      display: flex;
+      flex-direction: column;
+    }
+    #properties-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid #ececec;
+      font-weight: 600;
+      font-size: 14px;
+      background: #fafafa;
+    }
+    #properties-body {
+      padding: 12px 14px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .prop-row { margin-bottom: 8px; }
+    .prop-label { color: #666; font-size: 11px; }
+    .prop-value { color: #111; }
+    .prop-list { margin: 6px 0 0; padding-left: 16px; }
+    .prop-empty { color: #777; font-size: 12px; }
+    .prop-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .prop-table td {
+      padding: 6px 4px;
+      vertical-align: top;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .prop-table td:first-child { color: #666; width: 38%; }
+    .prop-input, .prop-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 12px;
+      padding: 4px 6px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .prop-textarea { min-height: 90px; resize: vertical; }
+    .prop-readonly {
+      padding: 4px 6px;
+      background: #f7f7f7;
+      border: 1px solid #eee;
+      border-radius: 6px;
+    }
+    .prop-error {
+      margin-top: 8px;
+      color: #b00020;
+      font-size: 11px;
+      white-space: pre-wrap;
+    }
+
+    /* Окно справки */
+    #help-modal {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.35);
+      z-index: 50;
+    }
+    #help-modal.open { display: flex; }
+    .help-card {
+      width: min(560px, calc(100vw - 24px));
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid #e2e2e2;
+      box-shadow: 0 12px 34px rgba(0,0,0,0.18);
+      padding: 14px 16px 16px;
+    }
+    .help-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .help-title { margin: 0; font-size: 15px; }
+    .help-close {
+      border: 1px solid #ddd;
+      background: #f7f7f7;
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .help-list { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.45; }
+    .help-list li { margin: 6px 0; }
+
+    /* Панель редактора сущности */
+    #entity-editor {
+      position: fixed;
+      top: 70px;
+      left: 84px;
+      width: 360px;
+      background: #fff;
+      border: 1px solid #ccc;
+      padding: 0;
+      z-index: 30;
+      display: none;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      border-radius: 12px;
+    }
+    #entity-editor-header{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e5e5;
+      background: #f7f7f7;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      cursor: move;
+      user-select: none;
+    }
+    #entity-editor-header h3 { margin: 0; font-size: 14px; }
+    #entity-editor-body { padding: 10px; }
+    #entity-editor label { display: block; font-size: 12px; margin: 8px 0 4px; }
+    #entity-title-input { width: 100%; box-sizing: border-box; padding: 6px; font-size: 12px; }
+    #entity-fields-text {
+      width: 100%;
+      height: 160px;
+      box-sizing: border-box;
+      padding: 6px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      resize: vertical;
+    }
+    #entity-editor .row { display: flex; gap: 8px; margin-top: 10px; }
+    #entity-editor .row button { flex: 1; padding: 8px; font-size: 12px; cursor: pointer; }
+    #entity-editor .hint { margin-top: 8px; font-size: 11px; color: #555; line-height: 1.3; }
+    #entity-editor .error { margin-top: 8px; font-size: 11px; color: #b00020; display: none; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+
+<div id="toolpanel" aria-label="Tools">
+  <button type="button" class="toolbtn active" data-tool="select" data-tip="Выбор / Перемещение (Select) — Hotkey: 1">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 3l7.5 17 2.2-6 6 0.6L4 3z"></path>
+    </svg>
+  </button>
+
+  <button type="button" class="toolbtn" data-tool="node" data-tip="Добавить сущность (Entity) — Hotkey: 2">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="6" width="14" height="12" rx="2"></rect>
+      <path d="M5 10h14"></path>
+      <path d="M8 14h8"></path>
+    </svg>
+  </button>
+
+  <button type="button" class="toolbtn" data-tool="link" data-tip="Связь (Link) — Hotkey: 3">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 12a4 4 0 0 1 4-4h2"></path>
+      <path d="M17 12a4 4 0 0 1-4 4h-2"></path>
+      <path d="M10 12h4"></path>
+      <path d="M14.5 8.5l2-2a3 3 0 0 1 4.2 4.2l-2 2"></path>
+      <path d="M9.5 15.5l-2 2a3 3 0 0 1-4.2-4.2l2-2"></path>
+    </svg>
+  </button>
+
+  <button type="button" id="help-btn" class="toolbtn" data-tip="Справка">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M9.6 9.2a2.8 2.8 0 0 1 5 1.2c0 1.8-2 2-2 3.2"></path>
+      <circle cx="12" cy="16.5" r="0.9" fill="none"></circle>
+    </svg>
+  </button>
+</div>
+
+<div id="toolstatus">Tool: <b id="toolstatusValue">select</b></div>
+
+<div id="properties-panel" aria-label="Properties">
+  <div id="properties-header">Properties</div>
+  <div id="properties-body">
+    <div class="prop-empty">Выберите entity, чтобы увидеть свойства.</div>
+  </div>
+</div>
+
+<div id="entity-editor">
+  <div id="entity-editor-header">
+    <h3>Entity editor</h3>
+  </div>
+  <div id="entity-editor-body">
+
+  <label for="entity-title-input">Заголовок</label>
+  <input id="entity-title-input" type="text" />
+
+  <label for="entity-fields-text">Поля (по одному в строке)</label>
+  <textarea id="entity-fields-text" placeholder="id:int [PK]
+user_id:int [FK]
+email:varchar"></textarea>
+
+  <div class="row">
+    <button type="button" onclick="applyEntityEditor()">Применить</button>
+    <button type="button" onclick="closeEntityEditor()">Отмена</button>
+  </div>
+
+  <div class="hint">
+    Формат строк: <b>name:type [meta]</b><br/>
+    Примеры meta: PK, FK, UQ, NN, IDX и т.п.<br/>
+    Пустые строки игнорируются.
+  </div>
+
+  <div id="entity-editor-error" class="error"></div>
+  </div>
+</div>
+
+<div id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="help-card">
+    <div class="help-header">
+      <h3 id="help-title" class="help-title">Справка по редактору</h3>
+      <button type="button" class="help-close" id="help-close">Закрыть</button>
+    </div>
+    <ul class="help-list">
+      <li>Выбор/перемещение: инструмент Select (Hotkey: 1), тяните entity мышью.</li>
+      <li>Добавить entity: инструмент Entity (Hotkey: 2), клик по холсту.</li>
+      <li>Связь: инструмент Link (Hotkey: 3), два клика по разным entity.</li>
+      <li>Редактирование entity: двойной клик по заголовку.</li>
+      <li>Редактирование поля: двойной клик по строке поля.</li>
+      <li>Удалить связь: двойной клик по линии.</li>
+      <li>Панорамирование: удерживайте правую кнопку мыши и тяните.</li>
+      <li>Масштаб: колесо мыши над холстом.</li>
+      <li>Esc: отмена создания связи и закрытие редактора.</li>
+    </ul>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script src="data.js"></script>
+<script src="index.js"></script>
+
+</body>
+</html>
+

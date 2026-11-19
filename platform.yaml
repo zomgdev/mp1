@@ -1,0 +1,15 @@
+version: 1
+modules:
+  - id: core
+    enabled: true
+    requires: []
+  - id: inventory
+    enabled: true
+    frontend: frontend/modules/extensions/inventory/index.html
+    backend:
+      server: inventory.http
+      worker: inventory.heartbeat
+    requires: [core]
+  - id: projects
+    enabled: false
+    requires: [core]

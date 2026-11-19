@@ -1,0 +1,9 @@
+address: 127.0.0.1:8080
+manifest: ../platform.yaml
+frontend_root: ../frontend
+seed_root: seeds/legacy
+paths:
+  data: ../var/data
+  cache: ../var/cache
+  tmp: ../var/tmp
+  logs: ../var/logs
